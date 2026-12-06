@@ -1,0 +1,52 @@
+name: Full Official CPU CI
+
+on:
+  push:
+    branches: [ci/full-official-cpu]
+    paths: ['.github/workflows/full-official-cpu.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-cpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      PIP_NO_CACHE_DIR: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: '8db8aa82cafb689f638f7b1485993a51b8a51547'
+          fetch-depth: 0
+          lfs: true
+          persist-credentials: false
+
+      - name: Install official CI dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake git-lfs wget python3 python3-pip python3-venv ccache unzip bc xxd
+          git lfs install --local
+          git rev-parse HEAD
+          df -h
+          free -h
+
+      - name: Run upstream full CPU CI
+        timeout-minutes: 335
+        run: |
+          mkdir -p tmp
+          bash ./ci/run.sh ./tmp/results ./tmp/mnt
+
+      - name: Upload official CI logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-official-cpu-ci-logs
+          path: |
+            tmp/results/*.log
+            build-ci-debug/Testing/Temporary/LastTest.log
+            build-ci-release/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+          retention-days: 14
